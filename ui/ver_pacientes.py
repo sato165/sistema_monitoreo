@@ -1,40 +1,105 @@
 # ui/ver_pacientes.py
 from PySide6.QtWidgets import (
-    QWidget, QLabel, QVBoxLayout, QTableWidget, QTableWidgetItem, QMessageBox
+    QWidget, QLabel, QVBoxLayout, QTableWidget,
+    QTableWidgetItem, QMessageBox, QPushButton, QHBoxLayout
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
+
 from db.conexion import crear_conexion
+from db.serial_reader import SerialTemperatureReader
+
 
 class VerPacientes(QWidget):
     def __init__(self, medico):
         super().__init__()
         self.medico = medico
         self.setWindowTitle("Lista de Pacientes")
-        self.setFixedSize(650, 400)
+        self.setFixedSize(700, 450)
+
+        self.reader = None  # <- lector del ESP32
 
         # ---- Widgets ----
         self.label_titulo = QLabel(f"Pacientes del Dr(a). {self.medico['nombre']}")
         self.label_titulo.setAlignment(Qt.AlignCenter)
         self.label_titulo.setStyleSheet("font-size:17px; font-weight:bold;")
 
+        # Botones ESP32
+        self.btn_iniciar = QPushButton("📡 Leer temp. desde ESP32")
+        self.btn_detener = QPushButton("✖ Detener lectura")
+        self.btn_detener.setEnabled(False)
+
+        # Tabla
         self.tabla = QTableWidget()
         self.tabla.setColumnCount(6)
         self.tabla.setHorizontalHeaderLabels([
-            "ID", "Nombre", "Edad", "Temperatura Actual (°C)", "Promedio (°C)", "Estado"
+            "ID", "Nombre", "Edad", "Temp. Actual (°C)", "Promedio (°C)", "Estado"
         ])
         self.tabla.horizontalHeader().setStretchLastSection(True)
         self.tabla.setEditTriggers(QTableWidget.NoEditTriggers)
 
         # ---- Layout ----
+        botones_layout = QHBoxLayout()
+        botones_layout.addWidget(self.btn_iniciar)
+        botones_layout.addWidget(self.btn_detener)
+
         layout = QVBoxLayout()
         layout.addWidget(self.label_titulo)
+        layout.addLayout(botones_layout)
         layout.addWidget(self.tabla)
         self.setLayout(layout)
 
-        # ---- Cargar datos ----
+        # ---- Conectar botones ----
+        self.btn_iniciar.clicked.connect(self.iniciar_lectura)
+        self.btn_detener.clicked.connect(self.detener_lectura)
+
+        # ---- Refrescado automático de la tabla ----
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.cargar_pacientes)
+        self.timer.start(2000)  # refresca cada 2s
+
+        # ---- Cargar datos iniciales ----
         self.cargar_pacientes()
 
+    # ----------------------------------------------------------------------
+
+    def iniciar_lectura(self):
+        """Inicia lectura del ESP32 para el primer paciente de la lista."""
+        if self.tabla.rowCount() == 0:
+            QMessageBox.warning(self, "Sin pacientes",
+                                "No hay pacientes registrados para leer temperatura.")
+            return
+
+        fila = self.tabla.currentRow()
+        if fila == -1:
+            QMessageBox.warning(self, "Seleccione un paciente",
+                                "Debe seleccionar un paciente en la tabla.")
+            return
+
+        id_paciente = int(self.tabla.item(fila, 0).text())
+
+        self.reader = SerialTemperatureReader(id_paciente)
+        if self.reader.start():
+            self.btn_iniciar.setEnabled(False)
+            self.btn_detener.setEnabled(True)
+            QMessageBox.information(self, "ESP32", "Lectura iniciada correctamente.")
+        else:
+            QMessageBox.critical(self, "Error", "No se pudo abrir el puerto serial.")
+
+    # ----------------------------------------------------------------------
+
+    def detener_lectura(self):
+        """Detiene la lectura del ESP32."""
+        if self.reader:
+            self.reader.stop()
+
+        self.btn_iniciar.setEnabled(True)
+        self.btn_detener.setEnabled(False)
+        QMessageBox.information(self, "ESP32", "Lectura detenida.")
+
+    # ----------------------------------------------------------------------
+
     def cargar_pacientes(self):
+        """Recarga la tabla con datos actualizados."""
         conn = crear_conexion()
         if not conn:
             QMessageBox.critical(self, "Error", "No se pudo conectar a la base de datos.")

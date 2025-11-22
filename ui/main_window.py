@@ -6,6 +6,9 @@ from PySide6.QtCore import Qt
 
 from ui.agregar_paciente import AgregarPaciente
 from ui.ver_pacientes import VerPacientes
+from ui.eliminar_paciente import EliminarPaciente
+from ui.anotaciones_medicas import AnotacionesMedicas
+from ui.registro_temperatura import RegistroTemperatura
 
 
 class MainWindow(QWidget):
@@ -22,6 +25,8 @@ class MainWindow(QWidget):
 
         self.btn_agregar = QPushButton("➕ Agregar Paciente")
         self.btn_ver = QPushButton("👁️ Ver Pacientes")
+        self.btn_anotaciones = QPushButton("📝 Anotaciones Médicas")
+        self.btn_temp = QPushButton("🌡️ Registro Temperatura")
         self.btn_eliminar = QPushButton("❌ Eliminar Paciente")
         self.btn_salir = QPushButton("Cerrar Sesión")
 
@@ -30,6 +35,8 @@ class MainWindow(QWidget):
         layout.addWidget(self.label_bienvenida)
         layout.addWidget(self.btn_agregar)
         layout.addWidget(self.btn_ver)
+        layout.addWidget(self.btn_anotaciones)
+        layout.addWidget(self.btn_temp)
         layout.addWidget(self.btn_eliminar)
         layout.addWidget(self.btn_salir)
         layout.setSpacing(15)
@@ -39,7 +46,11 @@ class MainWindow(QWidget):
         self.btn_salir.clicked.connect(self.cerrar_sesion)
         self.btn_agregar.clicked.connect(self.abrir_agregar_paciente)
         self.btn_ver.clicked.connect(self.abrir_ver_pacientes)
-        self.btn_eliminar.clicked.connect(self.no_disponible)
+        self.btn_anotaciones.clicked.connect(self.abrir_anotaciones)
+        self.btn_temp.clicked.connect(self.abrir_temperaturas)
+        self.btn_eliminar.clicked.connect(self.abrir_eliminar_paciente)
+        
+
 
     def cerrar_sesion(self):
         QMessageBox.information(self, "Sesión cerrada", "Has cerrado sesión correctamente.")
@@ -56,3 +67,14 @@ class MainWindow(QWidget):
         self.ventana_ver = VerPacientes(self.medico)
         self.ventana_ver.show()
 
+    def abrir_eliminar_paciente(self):
+        self.ventana_eliminar = EliminarPaciente(self.medico)
+        self.ventana_eliminar.show()
+
+    def abrir_anotaciones(self):
+        self.win_anotaciones = AnotacionesMedicas(self.medico)
+        self.win_anotaciones.show()
+
+    def abrir_temperaturas(self):
+        self.win_temp = RegistroTemperatura(self.medico)
+        self.win_temp.show()
